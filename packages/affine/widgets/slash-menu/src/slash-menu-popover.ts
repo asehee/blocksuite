@@ -46,6 +46,23 @@ import {
   parseGroup,
   slashItemClassName,
 } from './utils.js';
+
+const isTextInputKey = (e: KeyboardEvent) => {
+  // Keys combined with modifiers are not considered text input
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+
+  // During IME composition, keep the menu alive to avoid premature abort
+  if (e.isComposing) return true;
+
+  // Only allow single-character keys as text input
+  if (e.key.length !== 1) return false;
+
+  // Keep existing behavior: space closes the slash menu
+  if (e.key === ' ') return false;
+
+  return true;
+};
+
 type InnerSlashMenuContext = SlashMenuContext & {
   onClickItem: (item: SlashMenuActionItem) => void;
   searching: boolean;
@@ -229,13 +246,14 @@ export class SlashMenu extends WithDisposable(LitElement) {
           return;
         }
 
-        if (key !== 'Backspace' && this._queryState === 'no_result') {
-          // if the following key is not the backspace key,
-          // the slash menu will be closed
-          this.abortController.abort();
-          return;
+        if (this._queryState === 'no_result' && key !== 'Backspace') {
+          if (isTextInputKey(event)) {
+            // allow typing to change query; don't abort here
+          } else {
+            this.abortController.abort();
+            return;
+          }
         }
-
         if (key === 'Escape') {
           this.abortController.abort();
           event.preventDefault();
@@ -250,6 +268,7 @@ export class SlashMenu extends WithDisposable(LitElement) {
         next();
       },
       onInput: isComposition => {
+
         if (isComposition) {
           this._updateFilteredItems();
         } else {
@@ -267,6 +286,7 @@ export class SlashMenu extends WithDisposable(LitElement) {
         }, 50);
       },
       onDelete: () => {
+
         const curRange = this.inlineEditor.getInlineRange();
         if (!this._startRange || !curRange) {
           return;
@@ -312,19 +332,19 @@ export class SlashMenu extends WithDisposable(LitElement) {
   override render() {
     const slashMenuStyles = this._position
       ? {
-          transform: `translate(${this._position.x}, ${this._position.y})`,
-          maxHeight: `${Math.min(this._position.height, AFFINE_SLASH_MENU_MAX_HEIGHT)}px`,
-        }
+        transform: `translate(${this._position.x}, ${this._position.y})`,
+        maxHeight: `${Math.min(this._position.height, AFFINE_SLASH_MENU_MAX_HEIGHT)}px`,
+      }
       : {
-          visibility: 'hidden',
-        };
+        visibility: 'hidden',
+      };
 
     return html`${this._queryState !== 'no_result'
-        ? html` <div
+      ? html` <div
             class="overlay-mask"
             @click="${() => this.abortController.abort()}"
           ></div>`
-        : nothing}
+      : nothing}
       <inner-slash-menu
         .context=${this._innerSlashMenuContext}
         .menu=${this._queryState === 'off' ? this.items : this._filteredItems}
@@ -447,9 +467,9 @@ export class InnerSlashMenu extends WithDisposable(LitElement) {
   ) => {
     return html`<div class="slash-menu-group">
       ${when(
-        !this.context.searching,
-        () => html`<div class="slash-menu-group-name">${groupName}</div>`
-      )}
+      !this.context.searching,
+      () => html`<div class="slash-menu-group-name">${groupName}</div>`
+    )}
       ${items.map(this._renderItem)}
     </div>`;
   };
@@ -634,8 +654,8 @@ export class InnerSlashMenu extends WithDisposable(LitElement) {
       data-testid=${`sub-menu-${this.depth}`}
     >
       ${Object.entries(groups).map(([groupName, items]) =>
-        this._renderGroup(groupName, items)
-      )}
+      this._renderGroup(groupName, items)
+    )}
     </div>`;
   }
 

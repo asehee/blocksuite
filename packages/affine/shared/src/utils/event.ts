@@ -233,6 +233,7 @@ export const createKeydownObserver = ({
   interceptor = (_, next) => next(),
 }: ObserverParams) => {
   const keyDownListener = (e: KeyboardEvent) => {
+
     if (e.key === 'Process' || e.isComposing) return;
 
     if (e.defaultPrevented) return;
@@ -341,6 +342,21 @@ export const createKeydownObserver = ({
         return;
     }
   };
+  // Catch deletion that doesn't come through keydown (IME / some browsers)
+  target.addEventListener(
+    'beforeinput',
+    (e: Event) => {
+      const ie = e as InputEvent;
+      // deleteContentBackward, deleteContentForward, deleteByCut, deleteWordBackward, etc.
+      if (typeof ie.inputType === 'string' && ie.inputType.startsWith('delete')) {
+        onDelete?.();
+      } else if (ie.inputType === 'insertText') {
+        // optional: if you want to be more robust for non-keyboard inputs
+        // onInput?.(Boolean((ie as any).isComposing));
+      }
+    },
+    { capture: true, signal }
+  );
 
   target.addEventListener(
     'keydown',
